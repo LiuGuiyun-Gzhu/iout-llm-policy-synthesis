@@ -1,0 +1,90 @@
+[SYSTEM SPECIFICATION]
+Environment description and allowed rule primitives.
+All generated rules follow the same schema.
+
+Environment. A two-player zero-sum fractional-order delay attack-defense
+game on a cross-layer Internet of Underwater Things (IoUT) formed by an
+underwater wireless sensor network (UWRSN, subscript U) and autonomous
+underwater vehicles (AUV, subscript A). The state x(t) has nine components:
+  0  S_U          susceptible underwater nodes
+  1  I_U          infected underwater nodes
+  2  R_U          recovered underwater nodes
+  3  tilde_S_U    sleeping susceptible underwater nodes
+  4  L_I_U        low-energy infected underwater nodes
+  5  tilde_R_U    sleeping recovered underwater nodes
+  6  S_A          susceptible AUVs
+  7  I_A          infected AUVs
+  8  R_A          recovered AUVs
+
+The fractional order is alpha = 0.8, the horizon is T = 5 s, and the
+sampling step is h = 0.01 s. The four delay channels are tau_1 = 0.79 s
+(cross-layer infection), tau_2 = 2.49 s (recovery/immunity), tau_3 =
+3.05 s (sleeping), and tau_4 = 2.27 s (charging of low-energy infected
+nodes). The initial state is x(0) = (90, 65, 0, 0, 0, 0, 20, 5, 0).
+
+The aggregate objective is J = J1 - J2, with
+  J1 = integral_0^T r1(t) dt,
+  r1 = C_I_U * I_U + C_tilde_S_U * tilde_S_U + C_L_I_U * L_I_U
+       + C_tilde_R_U * tilde_R_U + C_I_A * I_A,
+  J2 = integral_0^T r2(t) dt,
+  r2 = C_S_U * S_U + C_R_U * R_U + C_S_A * S_A + C_R_A * R_A.
+Cost weights: C_I_U = 14.50, C_tilde_S_U = 75.86, C_L_I_U = 26.29,
+C_tilde_R_U = 90.95, C_I_A = 115.50, C_S_U = 47.72, C_R_U = 78.93,
+C_S_A = 134.12, C_R_A = 3.20.
+
+Allowed rule primitives (state index i in 0..8):
+  S(i)         instantaneous state x_i(t)
+  L(i,k)       delayed state x_i(t - tau_k), k in {1,2,3,4}
+  W_mean(i,w)  mean of the last w stored values of x_i, 1 <= w <= 50
+  W_max(i,w)   maximum of the last w stored values of x_i
+  W_min(i,w)   minimum of the last w stored values of x_i
+  F(i)         power-law history summary of x_i:
+                 sum_{L=0}^{n_t} rho_L * x_i(t - L h),
+               rho_L proportional to (L+1)^(-alpha) with alpha = 0.8,
+               normalized so that sum_L rho_L = 1
+The difference of two states may be written directly, e.g. S(i) - L(i,k).
+Arithmetic (+ - * /) and comparisons (< <= > >= == !=) are allowed, and
+comparisons may be combined with and, or, not and parentheses. Only the
+primitives above and numeric constants may appear in a rule.
+
+Rule schema. A rule is a plain-text block with exactly one line per control
+of the active player, in the order listed under [PLAYER TASK]:
+  <control> = 1 if <condition> else 0
+where <condition> is a boolean expression over the allowed primitives.
+Every control of the active player must be defined exactly once, and every
+output must be binary (0 or 1).
+
+[PLAYER TASK]
+You are the {defense | attack} rule designer.
+Action space: controls of the selected player.
+Objective: the selected player's game objective.
+
+- If the active player is defense, the controls are
+  alpha3, alpha4, gamma4, beta2, beta4
+  (paper notation: tilde_alpha_3, tilde_alpha_4, tilde_gamma_4,
+  tilde_beta_2, tilde_beta_4). They denote treatment/isolation of infected
+  UWRSN nodes (alpha3), active defense of susceptible UWRSN nodes (alpha4),
+  waking of low-energy infected nodes (gamma4), isolation of infected AUVs
+  (beta2), and active defense of susceptible AUVs (beta4). The defense
+  maximizes J2, the healthy-population benefit, and thereby reduces
+  J = J1 - J2.
+- If the active player is attack, the controls are
+  K1, K2, gamma3
+  (paper notation: tilde_K_1, tilde_K_2, tilde_gamma_3). They denote UWRSN
+  infection propagation (K1), AUV infection propagation (K2), and sleep
+  induction of infected UWRSN nodes (gamma3). The attack maximizes J1, the
+  infection cost, and thereby increases J = J1 - J2.
+
+[GENERATION REQUIREMENTS]
+Generate exactly one compact rule.
+Use only the allowed primitives.
+Define every control in the action space.
+Use ordered conditions and binary control outputs.
+
+[OUTPUT CONTRACT]
+Return one JSON object with a rule and rationale.
+{ "rule": "...", "rationale": "..." }
+The value of "rule" is the plain-text rule block defined above, with lines
+separated by \n. The value of "rationale" is a short, non-executable
+explanation of why the rule is expected to improve the selected player's
+objective. Return only the JSON object.
